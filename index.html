@@ -16,12 +16,6 @@
 				<a href="index.html">
     <img class="header__logo" src="images/logo.svg" alt="logo"/>
 </a>
-
-<div id="viewCounter">
-    <img class="viewers" src="images/viewers-black.svg" alt="Просмотры">
-    <span id="countValue">0</span>
-</div>
-
 <h1 class="title-header">Усадьбы Пензенской области</h1>
 				<ul class="socials">
 					<li class="social">
@@ -372,22 +366,5 @@
 					</div>
 			</div>
 		</footer>
-				<script>
-					async function updateCounter() {
-							const namespace = "estate_penza";
-							const key = "1";
-
-							try {
-									const response = await fetch(`https://api.countapi.xyz/hit/${namespace}/${key}`);
-									const data = await response.json();
-									document.getElementById("countValue").textContent = data.value;
-							} catch (error) {
-									console.error("Ошибка:", error);
-									document.getElementById("countValue").textContent = "0";
-							}
-					}
-
-					updateCounter();
-				</script>
 	</body>
 </html>
