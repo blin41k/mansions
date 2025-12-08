@@ -48,11 +48,18 @@
     function fetchWithRetry(url, retries = 2, timeout = 6000) {
         return new Promise((resolve, reject) => {
             let attempts = 0;
+            let timeoutId = null;
             
             function attempt() {
                 attempts++;
                 const controller = new AbortController();
-                const timeoutId = setTimeout(() => {
+                
+                // Очищаем предыдущий таймаут если есть
+                if (timeoutId) {
+                    clearTimeout(timeoutId);
+                }
+                
+                timeoutId = setTimeout(() => {
                     controller.abort();
                 }, timeout);
                 
@@ -66,7 +73,10 @@
                     signal: controller.signal
                 })
                 .then(response => {
-                    clearTimeout(timeoutId);
+                    if (timeoutId) {
+                        clearTimeout(timeoutId);
+                        timeoutId = null;
+                    }
                     if (!response.ok) {
                         // Если 404, это нормально - счетчик будет создан
                         if (response.status === 404) {
@@ -77,15 +87,36 @@
                     return response.json();
                 })
                 .then(data => {
+                    if (timeoutId) {
+                        clearTimeout(timeoutId);
+                        timeoutId = null;
+                    }
                     resolve(data);
                 })
                 .catch(error => {
-                    clearTimeout(timeoutId);
-                    if (attempts < retries && (error.name === 'AbortError' || error.message.includes('Failed to fetch') || error.message.includes('NetworkError'))) {
+                    if (timeoutId) {
+                        clearTimeout(timeoutId);
+                        timeoutId = null;
+                    }
+                    
+                    // AbortError - это нормально при таймауте, не логируем как ошибку
+                    const isAbortError = error.name === 'AbortError';
+                    const isNetworkError = error.message && (
+                        error.message.includes('Failed to fetch') || 
+                        error.message.includes('NetworkError') ||
+                        error.message.includes('Network request failed')
+                    );
+                    
+                    if (attempts < retries && (isAbortError || isNetworkError)) {
                         // Повторяем попытку через 2 секунды
                         setTimeout(() => attempt(), 2000);
                     } else {
-                        reject(error);
+                        // Только для реальных ошибок создаем объект ошибки
+                        if (isAbortError) {
+                            reject(new Error('Timeout: сервер не отвечает'));
+                        } else {
+                            reject(error);
+                        }
                     }
                 });
             }
@@ -107,7 +138,10 @@
                 }
             })
             .catch(error => {
-                console.error('Ошибка счетчика:', error);
+                // Не логируем AbortError как ошибку - это нормальный таймаут
+                if (error.name !== 'AbortError' && error.message !== 'Timeout: сервер не отвечает') {
+                    console.error('Ошибка счетчика:', error);
+                }
                 // Показываем сообщение, но НЕ используем localStorage
                 counterElement.textContent = 'Просмотров: загрузка...';
                 
