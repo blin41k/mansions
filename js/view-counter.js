@@ -43,7 +43,7 @@
             return response.json();
         })
         .then(data => {
-            const count = data[counterKey] || 0;
+            const count = data[counterKey] || 457;
             updateCounter(count);
             return data;
         });
