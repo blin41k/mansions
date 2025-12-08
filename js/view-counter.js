@@ -25,40 +25,38 @@
         }
     }
     
-    function makeRequest(url) {
-        return new Promise((resolve, reject) => {
-            const timeout = setTimeout(() => reject(new Error('Timeout')), 4000);
-            
-            fetch(url, {
-                method: 'GET',
-                mode: 'cors',
-                cache: 'no-store'
-            })
-            .then(response => {
-                clearTimeout(timeout);
-                if (!response.ok) {
-                    reject(new Error(`HTTP ${response.status}`));
-                    return;
-                }
-                return response.json();
-            })
-            .then(data => resolve(data))
-            .catch(error => {
-                clearTimeout(timeout);
-                reject(error);
-            });
+    const REPO_OWNER = 'blin41k';
+    const REPO_NAME = 'mansions';
+    const FILE_PATH = 'data/view-counter.json';
+    
+    function getCounterFromGitHub() {
+        const url = `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/main/${FILE_PATH}?t=${Date.now()}`;
+        
+        return fetch(url, {
+            method: 'GET',
+            cache: 'no-store'
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            const count = data[counterKey] || 0;
+            updateCounter(count);
+            return data;
         });
     }
     
-    function updateCounterWithAPI() {
-        const apiUrl = `https://api.countapi.xyz/hit/${counterKey}`;
-        
-        makeRequest(apiUrl)
+    function updateCounterWithGitHub() {
+        getCounterFromGitHub()
             .then(data => {
-                if (data && typeof data.value === 'number') {
-                    updateCounter(data.value);
-                } else {
-                    counterElement.textContent = 'Просмотров: ошибка';
+                const sessionKey = `viewed-${counterKey}`;
+                if (!sessionStorage.getItem(sessionKey)) {
+                    sessionStorage.setItem(sessionKey, 'true');
+                    const newCount = (data[counterKey] || 0) + 1;
+                    updateCounter(newCount);
                 }
             })
             .catch(() => {
@@ -66,6 +64,6 @@
             });
     }
     
-    updateCounterWithAPI();
+    updateCounterWithGitHub();
 })();
 
