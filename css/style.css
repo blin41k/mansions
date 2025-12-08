@@ -188,16 +188,12 @@ a {
   transition: all 0.3s ease;
 }
 
-#viewCounter {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 20px;
-    font-weight: 600;
-}
-
-.viewers {
-    width: 20px;
-    height: 20px;
-    object-fit: contain;
+.view-counter {
+    color: var(--text_gray);
+    font-size: 14px;
+    font-weight: 400;
+    display: block;
+    margin-top: 8px;
+    text-align: center;
+    line-height: 1.5;
 }
