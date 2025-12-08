@@ -1,4 +1,5 @@
 // Счетчик просмотров для GitHub Pages
+// Использует простой формат CountAPI
 (function() {
     'use strict';
     
@@ -23,19 +24,13 @@
         pagePath = 'index';
     }
     
-    // Используем namespace и key для CountAPI
-    const namespace = 'penza-estates';
-    const key = pagePath;
-    
-    // URL API для счетчика (формат: /hit/namespace/key)
-    const apiUrl = `https://api.countapi.xyz/hit/${namespace}/${key}`;
-    const getUrl = `https://api.countapi.xyz/get/${namespace}/${key}`;
+    // Создаем уникальный ключ для страницы (простой формат без namespace)
+    const counterKey = `penza-estates-${pagePath}`.toLowerCase().replace(/[^a-z0-9-]/g, '-');
     
     // Элемент для отображения счетчика
     const counterElement = document.getElementById('view-counter');
     
     if (!counterElement) {
-        console.error('Элемент счетчика не найден');
         return;
     }
     
@@ -46,90 +41,64 @@
         }
     }
     
-    // Функция для создания счетчика
-    function createCounter() {
-        const createUrl = `https://api.countapi.xyz/create?namespace=${encodeURIComponent(namespace)}&key=${encodeURIComponent(key)}&value=0`;
-        return fetch(createUrl, {
-            method: 'GET',
-            mode: 'cors'
-        })
-        .then(response => {
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-            return response.json();
-        })
-        .catch(error => {
-            console.error('Ошибка создания счетчика:', error);
-            throw error;
-        });
+    // Используем простой формат CountAPI: /hit/key (без namespace)
+    const apiUrl = `https://api.countapi.xyz/hit/${counterKey}`;
+    const getUrl = `https://api.countapi.xyz/get/${counterKey}`;
+    
+    // Функция для работы со счетчиком с таймаутом
+    function fetchWithTimeout(url, timeout = 4000) {
+        return Promise.race([
+            fetch(url, { 
+                method: 'GET',
+                mode: 'cors',
+                cache: 'no-cache'
+            }),
+            new Promise((_, reject) =>
+                setTimeout(() => reject(new Error('Timeout')), timeout)
+            )
+        ]);
     }
     
-    // Функция для получения значения счетчика
-    function getCounter() {
-        return fetch(getUrl, {
-            method: 'GET',
-            mode: 'cors'
-        })
-        .then(response => {
-            if (!response.ok) {
-                if (response.status === 404) {
-                    // Счетчик не существует, создаем его
-                    return createCounter().then(() => getCounter());
+    // Пытаемся использовать CountAPI
+    function tryCountAPI() {
+        // Сначала просто увеличиваем счетчик (CountAPI создаст его автоматически)
+        return fetchWithTimeout(apiUrl, 4000)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
                 }
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-            return response.json();
-        });
+                return response.json();
+            })
+            .then(data => {
+                if (data && typeof data.value === 'number') {
+                    updateCounter(data.value);
+                    return true;
+                }
+                throw new Error('Неверный формат ответа');
+            });
     }
     
-    // Функция для увеличения счетчика
-    function incrementCounter() {
-        return fetch(apiUrl, {
-            method: 'GET',
-            mode: 'cors'
-        })
-        .then(response => {
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-            return response.json();
-        });
+    // Fallback: используем localStorage для локального подсчета
+    function useLocalStorage() {
+        const storageKey = `view-counter-${counterKey}`;
+        let count = parseInt(localStorage.getItem(storageKey) || '0', 10);
+        count++;
+        localStorage.setItem(storageKey, count.toString());
+        updateCounter(count);
+        counterElement.style.opacity = '0.8';
+        counterElement.title = 'Локальный счетчик (API недоступен)';
     }
     
-    // Основная логика: получаем значение, затем увеличиваем
-    getCounter()
-        .then(data => {
-            if (data && data.value !== undefined) {
-                // Показываем текущее значение
-                updateCounter(data.value);
-                // Увеличиваем счетчик
-                return incrementCounter();
-            } else {
-                throw new Error('Неверный формат ответа API');
-            }
-        })
-        .then(data => {
-            if (data && data.value !== undefined) {
-                updateCounter(data.value);
+    // Основная логика: пытаемся использовать API, если не получается - localStorage
+    tryCountAPI()
+        .then(success => {
+            if (!success) {
+                throw new Error('API не вернул данные');
             }
         })
         .catch(error => {
-            console.error('Ошибка работы со счетчиком:', error);
-            // Пытаемся создать счетчик заново
-            createCounter()
-                .then(() => incrementCounter())
-                .then(data => {
-                    if (data && data.value !== undefined) {
-                        updateCounter(data.value);
-                    } else {
-                        counterElement.textContent = 'Просмотров: недоступно';
-                    }
-                })
-                .catch(err => {
-                    console.error('Критическая ошибка счетчика:', err);
-                    counterElement.textContent = 'Просмотров: недоступно';
-                });
+            // Тихая ошибка - просто используем localStorage
+            useLocalStorage();
         });
 })();
 
